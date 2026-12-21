@@ -1,0 +1,43 @@
+name: Build APK
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "আপনার Render সার্ভারের লিংক (যেমন https://recharge-zone-xxxx.onrender.com)"
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # রিপোতে ফাইলগুলো আলাদা আলাদা আপলোড করা থাকলে এখানে ঠিক ফোল্ডারে সাজিয়ে নেওয়া হয়
+      - name: Arrange files
+        run: |
+          set -e
+          if [ -f app-build.gradle ]; then
+            mkdir -p app/src/main/java/com/rechargezone/app app/src/main/res/drawable app/src/main/res/values app/src/main/res/mipmap-xxxhdpi
+            mv app-build.gradle app/build.gradle
+            mv AndroidManifest.xml app/src/main/
+            mv MainActivity.java Push.java PushService.java app/src/main/java/com/rechargezone/app/
+            mv ic_notify.xml app/src/main/res/drawable/
+            mv strings.xml app/src/main/res/values/
+            mv ic_launcher.png app/src/main/res/mipmap-xxxhdpi/
+          fi
+          if [ -f google-services.json ]; then mv google-services.json app/; fi
+          if [ -f app/google-services.json ]; then echo "পুশ নোটিফিকেশন: চালু (google-services.json পাওয়া গেছে)"; else echo "পুশ নোটিফিকেশন: বন্ধ (google-services.json নেই)"; fi
+          find app -type f | sort
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build debug APK
+        run: gradle assembleDebug -PBASE_URL="${{ inputs.base_url }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RechargeZone-apk
+          path: app/build/outputs/apk/debug/*.apk
